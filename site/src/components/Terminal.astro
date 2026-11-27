@@ -1,0 +1,259 @@
+---
+import { GHOSTTY, parseAnsi } from "../lib/ansi";
+
+interface Scene {
+  id: string;
+  label: string;
+  caption: string;
+  src: string;
+}
+
+interface Props {
+  scenes: Scene[];
+}
+
+const { scenes } = Astro.props;
+
+const escape = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const rendered = scenes.map((scene) => ({
+  ...scene,
+  html: parseAnsi(scene.src)
+    .map((line) =>
+      line
+        .map((seg) => (seg.style ? `<span style="${escape(seg.style)}">${escape(seg.text)}</span>` : escape(seg.text)))
+        .join(""),
+    )
+    .join("\n"),
+}));
+---
+
+<figure class="term" data-term style={`--term-bg:${GHOSTTY.background};--term-fg:${GHOSTTY.foreground}`}>
+  <div class="window">
+    <div class="titlebar">
+      <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="title">wowhead-terminal</span>
+      <span class="app">Ghostty</span>
+    </div>
+    <div class="screen">
+      {
+        rendered.map((scene, i) => (
+          <pre
+            class="scene"
+            id={`scene-${scene.id}`}
+            role="tabpanel"
+            aria-label={scene.caption}
+            hidden={i !== 0}
+            data-scene
+            set:html={scene.html}
+          />
+        ))
+      }
+    </div>
+  </div>
+  <figcaption>
+    <div class="tabs" role="tablist" aria-label="Screens">
+      {
+        rendered.map((scene, i) => (
+          <button
+            type="button"
+            role="tab"
+            aria-controls={`scene-${scene.id}`}
+            aria-selected={i === 0 ? "true" : "false"}
+            tabindex={i === 0 ? 0 : -1}
+            data-caption={scene.caption}
+          >
+            {scene.label}
+          </button>
+        ))
+      }
+    </div>
+    <p class="caption" data-caption-out aria-live="polite">{rendered[0]?.caption}</p>
+  </figcaption>
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-term]").forEach((root) => {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>("[role=tab]"));
+    const scenes = Array.from(root.querySelectorAll<HTMLElement>("[data-scene]"));
+    const caption = root.querySelector<HTMLElement>("[data-caption-out]");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let current = 0;
+    let timer: number | undefined;
+    let picked = false;
+    let visible = false;
+    let hovering = false;
+
+    const show = (n: number, focus = false) => {
+      current = (n + scenes.length) % scenes.length;
+      scenes.forEach((s, i) => (s.hidden = i !== current));
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", String(i === current));
+        t.tabIndex = i === current ? 0 : -1;
+      });
+      if (caption) caption.textContent = tabs[current]?.dataset.caption ?? "";
+      if (focus) tabs[current]?.focus();
+    };
+
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = undefined;
+    };
+
+    const sync = () => {
+      const shouldRun = !reduceMotion && !picked && visible && !hovering;
+      if (shouldRun && timer === undefined) timer = window.setInterval(() => show(current + 1), 5000);
+      if (!shouldRun) stop();
+    };
+
+    tabs.forEach((tab, i) =>
+      tab.addEventListener("click", () => {
+        picked = true;
+        show(i);
+        sync();
+      }),
+    );
+
+    root.querySelector("[role=tablist]")?.addEventListener("keydown", (e) => {
+      const key = (e as KeyboardEvent).key;
+      if (key !== "ArrowRight" && key !== "ArrowLeft") return;
+      e.preventDefault();
+      picked = true;
+      show(current + (key === "ArrowRight" ? 1 : -1), true);
+      sync();
+    });
+
+    root.addEventListener("mouseenter", () => {
+      hovering = true;
+      sync();
+    });
+    root.addEventListener("mouseleave", () => {
+      hovering = false;
+      sync();
+    });
+
+    new IntersectionObserver((entries) => {
+      visible = entries.some((e) => e.isIntersecting);
+      sync();
+    }).observe(root);
+  });
+</script>
+
+<style>
+  .term {
+    max-width: calc(15px * 60.2 + 26px);
+    margin: 0 auto;
+  }
+
+  .window {
+    overflow: hidden;
+    border: 1px solid #3a404c;
+    border-radius: 12px;
+    background: var(--term-bg);
+    box-shadow:
+      0 30px 80px -20px rgba(0, 0, 0, 0.7),
+      0 0 0 1px rgba(0, 0, 0, 0.4);
+  }
+
+  .titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    padding: 0 12px;
+    background: #21252b;
+    border-bottom: 1px solid #181a1f;
+    color: #abb2bf;
+    font: 500 12.5px var(--sans);
+  }
+
+  .lights {
+    display: flex;
+    gap: 8px;
+  }
+
+  .lights i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+
+  .lights i:nth-child(2) {
+    background: #febc2e;
+  }
+
+  .lights i:nth-child(3) {
+    background: #28c840;
+  }
+
+  .title {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .app {
+    color: #6b7280;
+    font-size: 11.5px;
+  }
+
+  .screen {
+    container-type: inline-size;
+    padding: 10px 12px 12px;
+    color: var(--term-fg);
+  }
+
+  .scene {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: min(15px, calc(100cqw / 60.2));
+    line-height: 1.22;
+    white-space: pre;
+    font-variant-ligatures: none;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 18px;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tabs button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font: 500 13px var(--sans);
+    cursor: pointer;
+  }
+
+  .tabs button:hover {
+    color: var(--text);
+  }
+
+  .tabs button[aria-selected="true"] {
+    border-color: var(--accent-strong);
+    background: rgba(21, 101, 192, 0.25);
+    color: var(--text);
+  }
+
+  .caption {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>

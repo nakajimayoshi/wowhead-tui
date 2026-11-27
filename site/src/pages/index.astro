@@ -1,0 +1,543 @@
+---
+import Base from "../layouts/Base.astro";
+import Terminal from "../components/Terminal.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import { checksumsURL, releasesURL, repo, repoURL, targets, type OS } from "../lib/release";
+import stories from "../captures/stories.ansi?raw";
+import article from "../captures/article.ansi?raw";
+import comments from "../captures/comments.ansi?raw";
+import search from "../captures/search.ansi?raw";
+import filters from "../captures/filters.ansi?raw";
+
+const scenes = [
+  { id: "stories", label: "Stories", caption: "The front page: game tabs, comment counts and blue posts highlighted.", src: stories },
+  { id: "article", label: "Article", caption: "Articles rendered in the terminal, with items coloured by quality and Blizzard quotes in blue.", src: article },
+  { id: "comments", label: "Comments", caption: "Threaded comments you can step through with n and N, just like Hacker News.", src: comments },
+  { id: "search", label: "Search", caption: "Search as you type, with author:, tag: and game: filters.", src: search },
+  { id: "filters", label: "Filters", caption: "Pick exactly which games and tags you want to follow.", src: filters },
+];
+
+const byOS = (os: OS) => targets.filter((t) => t.os === os);
+
+const platforms: {
+  os: OS;
+  name: string;
+  shell: string;
+  code: string;
+  notes: string[];
+}[] = [
+  {
+    os: "darwin",
+    name: "macOS",
+    shell: "Terminal",
+    code: `ARCH=$(uname -m | sed s/x86_64/amd64/)
+curl -fsSL ${releasesURL}/latest/download/wowhead-terminal_darwin_$ARCH.tar.gz \\
+  | sudo tar -xz -C /usr/local/bin wowhead-terminal
+wowhead-terminal`,
+    notes: [
+      "The command picks Apple Silicon or Intel for you.",
+      "Downloaded the archive in a browser instead? macOS blocks unsigned apps from the web, so clear the flag first: xattr -d com.apple.quarantine ./wowhead-terminal",
+    ],
+  },
+  {
+    os: "windows",
+    name: "Windows",
+    shell: "PowerShell",
+    code: `$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+$dir = "$env:LOCALAPPDATA\\Programs\\wowhead-terminal"
+Invoke-WebRequest "${releasesURL}/latest/download/wowhead-terminal_windows_$arch.zip" -OutFile "$env:TEMP\\wowhead-terminal.zip"
+Expand-Archive "$env:TEMP\\wowhead-terminal.zip" -DestinationPath $dir -Force
+& "$dir\\wowhead-terminal.exe"`,
+    notes: [
+      "Run it in Windows Terminal for full colour.",
+      "If SmartScreen warns about an unrecognised app, choose More info → Run anyway.",
+    ],
+  },
+  {
+    os: "linux",
+    name: "Linux",
+    shell: "bash",
+    code: `ARCH=$(uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/)
+mkdir -p ~/.local/bin
+curl -fsSL ${releasesURL}/latest/download/wowhead-terminal_linux_$ARCH.tar.gz \\
+  | tar -xz -C ~/.local/bin wowhead-terminal
+wowhead-terminal`,
+    notes: ["Make sure ~/.local/bin is on your PATH.", "Works in any terminal with 256-colour or true-colour support."],
+  },
+];
+
+const keys: [string, string][] = [
+  ["j k", "Move or scroll"],
+  ["enter", "Read the story"],
+  ["c", "Jump to comments"],
+  ["n N", "Next / previous comment"],
+  ["n p", "Next / previous page"],
+  ["1–9", "Switch game tab"],
+  ["f", "Filter games and tags"],
+  ["/", "Search the page"],
+  ["o", "Open in your browser"],
+  [",", "Options"],
+  ["?", "Every key"],
+  ["q", "Quit"],
+];
+
+const features = [
+  { title: "Hacker News layout", body: "A ranked front page with game badges, comment counts and pages you can flip through." },
+  { title: "Articles in the terminal", body: "Headings, lists, tables and Blizzard quotes, with items, spells and NPCs named and coloured like in-game links." },
+  { title: "Comment threads", body: "Ratings, nested replies and HN-style next/previous navigation." },
+  { title: "Safe with untrusted text", body: "Escape codes are stripped from comments, and the app only ever talks to wowhead.com." },
+];
+---
+
+<Base
+  title="wowhead-terminal: Wowhead news in your terminal"
+  description="A fast, colourful, Hacker News–style terminal reader for Wowhead news. For Windows, macOS and Linux."
+>
+  <header class="container nav">
+    <a class="brand" href="#top" aria-label="wowhead-terminal home">
+      <span class="logo" aria-hidden="true">W</span>
+      <span>wowhead-terminal</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#download">Download</a>
+      <a class="nav-keys" href="#keys">Keys</a>
+      <a href={repoURL}>GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top" data-repo={repo}>
+    <section class="hero container">
+      <p class="eyebrow">Unofficial · open source · <span data-version>latest release</span></p>
+      <h1>Wowhead news, <span class="hl">Hacker News style</span>, right in your terminal.</h1>
+      <p class="sub">
+        Browse every game Wowhead covers, read full articles and threaded comments, and never leave the keyboard.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#download" data-download>Download</a>
+        <a class="btn" href={repoURL}>View source</a>
+      </div>
+      <p class="platforms">Windows · macOS (Apple Silicon & Intel) · Linux</p>
+    </section>
+
+    <section class="showcase container" aria-label="Screenshots">
+      <Terminal scenes={scenes} />
+    </section>
+
+    <section class="container">
+      <h2>Built for reading</h2>
+      <p class="lede">Everything you'd do on the Wowhead news page, without the page.</p>
+      <div class="features">
+        {
+          features.map((f) => (
+            <article class="card">
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <section id="download" class="container">
+      <h2>Download</h2>
+      <p class="lede">
+        A single self-contained file, nothing else to install. Grab the archive for your system, or paste the
+        install command.
+      </p>
+      <div class="platforms-grid">
+        {
+          platforms.map((p) => (
+            <article class="card platform" data-os={p.os}>
+              <div class="platform-head">
+                <h3>{p.name}</h3>
+                <span class="detected" hidden>
+                  Your system
+                </span>
+              </div>
+              <div class="assets">
+                {byOS(p.os).map((t, i) => (
+                  <a class={i === 0 ? "btn btn-primary" : "btn"} href={t.url} data-arch={t.arch}>
+                    {t.label.split(" · ")[1]}
+                    <span class="asset">{t.arch}</span>
+                  </a>
+                ))}
+              </div>
+              <CodeBlock label={p.shell} code={p.code} />
+              <ul class="notes">
+                {p.notes.map((n) => (
+                  <li>{n}</li>
+                ))}
+              </ul>
+            </article>
+          ))
+        }
+      </div>
+
+      <div class="extra">
+        <div class="card">
+          <h3>Check the download</h3>
+          <p>
+            Every release comes with a <a href={checksumsURL}>checksums.txt</a>. From the folder you downloaded into:
+          </p>
+          <CodeBlock label="macOS / Linux" code="shasum -a 256 -c --ignore-missing checksums.txt" />
+        </div>
+        <div class="card">
+          <h3>Build from source</h3>
+          <p>Needs Go 1.27 or newer.</p>
+          <CodeBlock
+            label="Any OS"
+            code={`git clone ${repoURL}.git\ncd wowhead-terminal\ngo build -o wowhead-terminal .`}
+          />
+        </div>
+      </div>
+      <p class="all-releases"><a href={releasesURL}>All releases and release notes →</a></p>
+    </section>
+
+    <section id="keys" class="container">
+      <h2>Keys</h2>
+      <p class="lede">Everything is one keystroke away. Press <kbd>?</kbd> in the app for the full list.</p>
+      <dl class="keys">
+        {
+          keys.map(([k, v]) => (
+            <div>
+              <dt>
+                {k.split(" ").map((part) => (
+                  <kbd>{part}</kbd>
+                ))}
+              </dt>
+              <dd>{v}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <p>
+      An unofficial fan project. Not affiliated with or endorsed by Wowhead or Blizzard Entertainment. All
+      news content belongs to its authors.
+    </p>
+    <p><a href={repoURL}>GitHub</a> · <a href={`${repoURL}/blob/main/SECURITY.md`}>Security</a></p>
+  </footer>
+</Base>
+
+<script>
+  type UAData = {
+    platform?: string;
+    getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }>;
+  };
+
+  const labels: Record<string, string> = {
+    "darwin-arm64": "macOS (Apple Silicon)",
+    "darwin-amd64": "macOS (Intel)",
+    "windows-amd64": "Windows",
+    "windows-arm64": "Windows (ARM)",
+    "linux-amd64": "Linux",
+    "linux-arm64": "Linux (ARM)",
+  };
+
+  async function detect(): Promise<{ os: string; arch: string } | null> {
+    const ua = navigator.userAgent;
+    const data = (navigator as Navigator & { userAgentData?: UAData }).userAgentData;
+    const platform = data?.platform || navigator.platform || "";
+    const os = /win/i.test(platform) || /windows/i.test(ua)
+      ? "windows"
+      : /mac/i.test(platform) || /mac os x/i.test(ua)
+        ? /iphone|ipad/i.test(ua) ? null : "darwin"
+        : /linux/i.test(platform) && !/android/i.test(ua)
+          ? "linux"
+          : null;
+    if (!os) return null;
+    let arch = os === "darwin" ? "arm64" : /arm|aarch64/i.test(ua) ? "arm64" : "amd64";
+    try {
+      const hints = await data?.getHighEntropyValues?.(["architecture"]);
+      if (hints?.architecture) arch = hints.architecture === "arm" ? "arm64" : "amd64";
+    } catch {}
+    return { os, arch };
+  }
+
+  detect().then((found) => {
+    if (!found) return;
+    const card = document.querySelector<HTMLElement>(`.platform[data-os="${found.os}"]`);
+    const link = card?.querySelector<HTMLAnchorElement>(`[data-arch="${found.arch}"]`);
+    if (!card || !link) return;
+    card.classList.add("is-detected");
+    card.querySelector<HTMLElement>(".detected")?.removeAttribute("hidden");
+    const cta = document.querySelector<HTMLAnchorElement>("[data-download]");
+    if (cta) {
+      cta.href = link.href;
+      cta.textContent = `Download for ${labels[`${found.os}-${found.arch}`]}`;
+    }
+  });
+
+  const repo = document.querySelector<HTMLElement>("[data-repo]")?.dataset.repo ?? "";
+  if (repo && !repo.startsWith("OWNER/")) {
+    fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel: { tag_name?: string } | null) => {
+        const tag = rel?.tag_name;
+        if (typeof tag === "string" && /^v?[\w.-]{1,32}$/.test(tag)) {
+          document.querySelectorAll<HTMLElement>("[data-version]").forEach((el) => (el.textContent = tag));
+        }
+      })
+      .catch(() => {});
+  }
+</script>
+
+<style>
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    font: 700 16px var(--mono);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: #0b1a2e;
+    border: 1px solid var(--border);
+    color: var(--gold);
+    font: 700 15px var(--mono);
+  }
+
+  nav {
+    display: flex;
+    gap: 20px;
+  }
+
+  nav a {
+    color: var(--muted);
+    font-size: 15px;
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--text);
+  }
+
+  .hero {
+    padding-top: 56px;
+    padding-bottom: 40px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font: 500 13px var(--mono);
+    letter-spacing: 0.02em;
+  }
+
+  h1 {
+    max-width: 860px;
+    margin: 0 auto;
+    font-size: clamp(34px, 6vw, 60px);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+  }
+
+  .hl {
+    color: var(--blue-post);
+  }
+
+  .sub {
+    max-width: 620px;
+    margin: 20px auto 0;
+    color: var(--muted);
+    font-size: clamp(16px, 2vw, 19px);
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .platforms {
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .showcase {
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .card h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+  }
+
+  .card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .platforms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .platform {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .platform.is-detected {
+    border-color: var(--accent-strong);
+    box-shadow: 0 0 0 1px var(--accent-strong);
+  }
+
+  .platform-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .platform-head h3 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .detected {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(21, 101, 192, 0.25);
+    color: #b9d6fb;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .assets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .assets .btn {
+    flex: 1 1 140px;
+    justify-content: space-between;
+  }
+
+  .asset {
+    opacity: 0.7;
+    font: 500 12px var(--mono);
+  }
+
+  .notes {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .notes li + li {
+    margin-top: 6px;
+  }
+
+  .extra {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .extra .card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .all-releases {
+    margin: 20px 0 0;
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px 24px;
+    margin: 0;
+  }
+
+  .keys div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .keys dt {
+    display: flex;
+    gap: 4px;
+    min-width: 72px;
+  }
+
+  .keys dd {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .footer {
+    padding-top: 32px;
+    padding-bottom: 48px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .footer p {
+    margin: 0 0 6px;
+  }
+
+  @media (max-width: 560px) {
+    nav {
+      gap: 14px;
+    }
+
+    section {
+      padding-block: 48px;
+    }
+
+    .nav-keys {
+      display: none;
+    }
+  }
+</style>
