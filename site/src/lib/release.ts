@@ -1,4 +1,4 @@
-export const repo = import.meta.env.PUBLIC_REPO || "OWNER/wowhead-terminal";
+export const repo = import.meta.env.PUBLIC_REPO || "OWNER/wowhead-tui";
 export const repoURL = `https://github.com/${repo}`;
 export const releasesURL = `${repoURL}/releases`;
 
@@ -14,7 +14,7 @@ export interface Target {
 }
 
 const make = (os: OS, arch: Arch, label: string): Target => {
-  const asset = `wowhead-terminal_${os}_${arch}.${os === "windows" ? "zip" : "tar.gz"}`;
+  const asset = `wowhead-tui_${os}_${arch}.${os === "windows" ? "zip" : "tar.gz"}`;
   return { os, arch, label, asset, url: `${releasesURL}/latest/download/${asset}` };
 };
 

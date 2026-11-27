@@ -1,4 +1,4 @@
-wowhead-terminal
+wowhead-tui
 dist/
 site/node_modules/
 site/dist/

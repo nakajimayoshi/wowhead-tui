@@ -38,7 +38,7 @@ Wowhead has no public news API, so the app reads the JSON that wowhead.com embed
 
 ## Website
 
-The project site lives in `site/` (Astro + TypeScript) and deploys to GitHub Pages on every push to `main`. Run it locally with `cd site && npm install && npm run dev`.
+The project site lives in `site/` (Astro + TypeScript) and deploys to GitHub Pages on every push to `main`. Run it locally with `cd site && pnpm install && pnpm dev`.
 
 ## Security
 

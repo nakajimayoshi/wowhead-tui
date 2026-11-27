@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import Terminal from "../components/Terminal.astro";
 import CodeBlock from "../components/CodeBlock.astro";
 import { checksumsURL, releasesURL, repo, repoURL, targets, type OS } from "../lib/release";
+import { siteBase } from "../lib/install";
 import stories from "../captures/stories.ansi?raw";
 import article from "../captures/article.ansi?raw";
 import comments from "../captures/comments.ansi?raw";
@@ -19,36 +20,37 @@ const scenes = [
 
 const byOS = (os: OS) => targets.filter((t) => t.os === os);
 
+const installBase = siteBase(Astro.site);
+const shCmd = `curl -fsSL ${installBase}install.sh | sh`;
+const psCmd = `irm ${installBase}install.ps1 | iex`;
+
 const platforms: {
   os: OS;
   name: string;
   shell: string;
   code: string;
+  script: string;
   notes: string[];
 }[] = [
   {
     os: "darwin",
     name: "macOS",
     shell: "Terminal",
-    code: `ARCH=$(uname -m | sed s/x86_64/amd64/)
-curl -fsSL ${releasesURL}/latest/download/wowhead-terminal_darwin_$ARCH.tar.gz \\
-  | sudo tar -xz -C /usr/local/bin wowhead-terminal
-wowhead-terminal`,
+    code: shCmd,
+    script: "install.sh",
     notes: [
-      "The command picks Apple Silicon or Intel for you.",
-      "Downloaded the archive in a browser instead? macOS blocks unsigned apps from the web, so clear the flag first: xattr -d com.apple.quarantine ./wowhead-terminal",
+      "Picks Apple Silicon or Intel for you and installs to ~/.local/bin. No sudo needed.",
+      "Downloaded an archive in your browser instead? macOS blocks unsigned apps from the web, so clear the flag first: xattr -d com.apple.quarantine ./wowhead-tui",
     ],
   },
   {
     os: "windows",
     name: "Windows",
     shell: "PowerShell",
-    code: `$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
-$dir = "$env:LOCALAPPDATA\\Programs\\wowhead-terminal"
-Invoke-WebRequest "${releasesURL}/latest/download/wowhead-terminal_windows_$arch.zip" -OutFile "$env:TEMP\\wowhead-terminal.zip"
-Expand-Archive "$env:TEMP\\wowhead-terminal.zip" -DestinationPath $dir -Force
-& "$dir\\wowhead-terminal.exe"`,
+    code: psCmd,
+    script: "install.ps1",
     notes: [
+      "Installs to %LOCALAPPDATA%\\Programs\\wowhead-tui and adds it to your PATH.",
       "Run it in Windows Terminal for full colour.",
       "If SmartScreen warns about an unrecognised app, choose More info → Run anyway.",
     ],
@@ -56,13 +58,10 @@ Expand-Archive "$env:TEMP\\wowhead-terminal.zip" -DestinationPath $dir -Force
   {
     os: "linux",
     name: "Linux",
-    shell: "bash",
-    code: `ARCH=$(uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/)
-mkdir -p ~/.local/bin
-curl -fsSL ${releasesURL}/latest/download/wowhead-terminal_linux_$ARCH.tar.gz \\
-  | tar -xz -C ~/.local/bin wowhead-terminal
-wowhead-terminal`,
-    notes: ["Make sure ~/.local/bin is on your PATH.", "Works in any terminal with 256-colour or true-colour support."],
+    shell: "Terminal",
+    code: shCmd,
+    script: "install.sh",
+    notes: ["Picks x64 or ARM64 for you and installs to ~/.local/bin.", "Works in any terminal with 256-colour or true-colour support."],
   },
 ];
 
@@ -90,13 +89,13 @@ const features = [
 ---
 
 <Base
-  title="wowhead-terminal: Wowhead news in your terminal"
+  title="wowhead-tui: Wowhead news in your terminal"
   description="A fast, colourful, Hacker News–style terminal reader for Wowhead news. For Windows, macOS and Linux."
 >
   <header class="container nav">
-    <a class="brand" href="#top" aria-label="wowhead-terminal home">
+    <a class="brand" href="#top" aria-label="wowhead-tui home">
       <span class="logo" aria-hidden="true">W</span>
-      <span>wowhead-terminal</span>
+      <span>wowhead-tui</span>
     </a>
     <nav aria-label="Main">
       <a href="#download">Download</a>
@@ -112,6 +111,14 @@ const features = [
       <p class="sub">
         Browse every game Wowhead covers, read full articles and threaded comments, and never leave the keyboard.
       </p>
+      <div class="hero-install">
+        <div data-install="sh">
+          <CodeBlock label="macOS / Linux" code={shCmd} />
+        </div>
+        <div data-install="ps1" hidden>
+          <CodeBlock label="Windows · PowerShell" code={psCmd} />
+        </div>
+      </div>
       <div class="cta">
         <a class="btn btn-primary" href="#download" data-download>Download</a>
         <a class="btn" href={repoURL}>View source</a>
@@ -141,8 +148,8 @@ const features = [
     <section id="download" class="container">
       <h2>Download</h2>
       <p class="lede">
-        A single self-contained file, nothing else to install. Grab the archive for your system, or paste the
-        install command.
+        One command installs the right build for your machine and checks it against the release checksums. You
+        can read the script before running it, or download the archive yourself.
       </p>
       <div class="platforms-grid">
         {
@@ -163,6 +170,7 @@ const features = [
                 ))}
               </div>
               <CodeBlock label={p.shell} code={p.code} />
+              <a class="script-link" href={`${installBase}${p.script}`}>Read {p.script} before running it</a>
               <ul class="notes">
                 {p.notes.map((n) => (
                   <li>{n}</li>
@@ -186,7 +194,7 @@ const features = [
           <p>Needs Go 1.27 or newer.</p>
           <CodeBlock
             label="Any OS"
-            code={`git clone ${repoURL}.git\ncd wowhead-terminal\ngo build -o wowhead-terminal .`}
+            code={`git clone ${repoURL}.git\ncd wowhead-tui\ngo build -o wowhead-tui .`}
           />
         </div>
       </div>
@@ -264,6 +272,10 @@ const features = [
     if (!card || !link) return;
     card.classList.add("is-detected");
     card.querySelector<HTMLElement>(".detected")?.removeAttribute("hidden");
+    if (found.os === "windows") {
+      document.querySelector<HTMLElement>('[data-install="sh"]')?.setAttribute("hidden", "");
+      document.querySelector<HTMLElement>('[data-install="ps1"]')?.removeAttribute("hidden");
+    }
     const cta = document.querySelector<HTMLAnchorElement>("[data-download]");
     if (cta) {
       cta.href = link.href;
@@ -369,7 +381,18 @@ const features = [
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
-    margin-top: 32px;
+    margin-top: 20px;
+  }
+
+  .hero-install {
+    max-width: 640px;
+    margin: 32px auto 0;
+    text-align: left;
+  }
+
+  .script-link {
+    margin-top: -6px;
+    font-size: 13px;
   }
 
   .platforms {
