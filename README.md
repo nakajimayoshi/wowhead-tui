@@ -2,6 +2,8 @@
 
 A Hacker News–style terminal reader for [Wowhead](https://www.wowhead.com/news) news, built with Bubble Tea and Lip Gloss.
 
+![preview](docs/img/wowhead-tui.png)
+
 - Browse news page by page, with tabs for each game and filters for games and tags
 - Read articles in the terminal, with item, spell and NPC names coloured like in-game links
 - Threaded comments with HN-style next/prev navigation
