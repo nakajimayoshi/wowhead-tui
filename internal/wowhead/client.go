@@ -33,9 +33,10 @@ type Client struct {
 func NewClient() *Client {
 	return &Client{
 		http: &http.Client{
-			Timeout: 20 * time.Second,
+			Timeout: 10 * time.Second,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= 5 {
+				const maxRedirects = 5
+				if len(via) >= maxRedirects {
 					return errors.New("too many redirects")
 				}
 				if !IsWowheadURL(req.URL.String()) {
