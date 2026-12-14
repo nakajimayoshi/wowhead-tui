@@ -9,7 +9,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "astro": "^7.4.13"
   },
   "devDependencies": {
