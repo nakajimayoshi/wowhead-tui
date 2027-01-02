@@ -19,6 +19,14 @@ go build -o wowhead-tui .
 ./wowhead-tui -game forever   # start on a tab: all, wow, retail, classic, forever, diablo, overwatch, hearthstone, other
 ```
 
+## Uninstall
+
+```sh
+wowhead-tui uninstall         # add -yes to skip the confirmation prompt
+```
+
+This removes the binary and your saved options. On Windows it also removes the `PATH` entry added by the install script.
+
 ## Keys
 
 | Key            | Action                                                                |

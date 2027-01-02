@@ -39,12 +39,20 @@ var optionRows = []optionRow{
 	},
 }
 
-func optionsPath() (string, error) {
+func ConfigDir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "wowhead-tui", "options.json"), nil
+	return filepath.Join(dir, "wowhead-tui"), nil
+}
+
+func optionsPath() (string, error) {
+	dir, err := ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "options.json"), nil
 }
 
 func loadOptions() Options {
