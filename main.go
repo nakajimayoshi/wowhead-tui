@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"wowhead-tui/internal/commands"
 	"wowhead-tui/internal/ui"
 	"wowhead-tui/internal/wowhead"
 )
@@ -18,6 +19,14 @@ var version = "dev"
 func main() {
 	game := flag.String("game", "all", "game tab to start on: "+strings.Join(ui.PresetNames(), ", "))
 	showVersion := flag.Bool("version", false, "print the version and exit")
+
+	if len(os.Args) > 1 && os.Args[1] == "uninstall" {
+		os.Exit(commands.Uninstall(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+	flag.Usage = func() {
+		fmt.Fprint(flag.CommandLine.Output(), "Usage:\n  wowhead-tui [flags]\n  wowhead-tui uninstall [-yes]\n\nFlags:\n")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("wowhead-tui", version)
