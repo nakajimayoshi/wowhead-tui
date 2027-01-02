@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"wowhead-tui/internal/ui"
@@ -37,12 +38,12 @@ type installation struct {
 func Uninstall(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	exe, err := os.Executable()
 	if err != nil {
-		fmt.Fprintln(stderr, "error: could not locate the executable:", err)
+		fmt.Fprintln(stderr, "error: could not locate the executable:", printable(err.Error()))
 		return 1
 	}
 	binaries, err := binaryPaths(exe)
 	if err != nil {
-		fmt.Fprintln(stderr, "error: could not resolve the executable:", err)
+		fmt.Fprintln(stderr, "error: could not resolve the executable:", printable(err.Error()))
 		return 1
 	}
 	configDir, err := ui.ConfigDir()
@@ -83,10 +84,10 @@ func uninstall(args []string, stdin io.Reader, stdout, stderr io.Writer, in inst
 
 	fmt.Fprintln(stdout, "This will remove:")
 	for _, p := range in.binaries {
-		fmt.Fprintln(stdout, "  "+p)
+		fmt.Fprintln(stdout, "  "+printable(p))
 	}
 	if hasConfig {
-		fmt.Fprintln(stdout, "  "+in.configDir)
+		fmt.Fprintln(stdout, "  "+printable(in.configDir))
 	}
 	if !*yes && !confirm(stdin, stdout) {
 		fmt.Fprintln(stdout, "Uninstall cancelled.")
@@ -94,17 +95,29 @@ func uninstall(args []string, stdin io.Reader, stdout, stderr io.Writer, in inst
 	}
 
 	if err := in.remove(in.binaries); err != nil {
-		fmt.Fprintln(stderr, "error: could not uninstall:", err)
+		fmt.Fprintln(stderr, "error: could not uninstall:", printable(err.Error()))
 		return 1
 	}
 	if hasConfig {
 		if err := os.RemoveAll(in.configDir); err != nil {
-			fmt.Fprintln(stderr, "error: could not remove saved options:", err)
+			fmt.Fprintln(stderr, "error: could not remove saved options:", printable(err.Error()))
 			return 1
 		}
 	}
 	fmt.Fprintln(stdout, appName, "has been uninstalled.")
 	return 0
+}
+
+func printable(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strconv.IsPrint(r) {
+			b.WriteRune(r)
+		} else {
+			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+		}
+	}
+	return b.String()
 }
 
 func confirm(stdin io.Reader, stdout io.Writer) bool {
@@ -152,22 +165,34 @@ func removeWindows(binaries []string) error {
 	dir := ""
 	if isDedicatedDir(exe) {
 		dir = filepath.Dir(exe)
-		if out, err := powershell(removeFromPathScript, exe, dir).CombinedOutput(); err != nil {
+		update, err := powershell(removeFromPathScript, exe, dir)
+		if err != nil {
+			return err
+		}
+		if out, err := update.CombinedOutput(); err != nil {
 			return fmt.Errorf("updating PATH: %w: %s", err, strings.TrimSpace(string(out)))
 		}
 	}
-	cleanup := powershell(deleteAfterExitScript, exe, dir)
+	cleanup, err := powershell(deleteAfterExitScript, exe, dir)
+	if err != nil {
+		return err
+	}
 	if err := cleanup.Start(); err != nil {
 		return fmt.Errorf("scheduling removal of %s: %w", exe, err)
 	}
 	return cleanup.Process.Release()
 }
 
-func powershell(script, exe, dir string) *exec.Cmd {
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
-	cmd.Dir = os.TempDir()
+func powershell(script, exe, dir string) (*exec.Cmd, error) {
+	root := os.Getenv("SystemRoot")
+	if !filepath.IsAbs(root) {
+		return nil, errors.New("could not locate PowerShell: SystemRoot is not an absolute path")
+	}
+	home := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0")
+	cmd := exec.Command(filepath.Join(home, "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", script)
+	cmd.Dir = home
 	cmd.Env = append(os.Environ(), "WOWHEAD_TUI_UNINSTALL_EXE="+exe, "WOWHEAD_TUI_UNINSTALL_DIR="+dir)
-	return cmd
+	return cmd, nil
 }
 
 func isDedicatedDir(exe string) bool {

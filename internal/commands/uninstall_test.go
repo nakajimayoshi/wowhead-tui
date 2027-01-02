@@ -141,3 +141,53 @@ func TestIsDedicatedDir(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintableEscapesTerminalControls(t *testing.T) {
+	cases := map[string]string{
+		`C:\Users\Zoë\it's here`: `C:\Users\Zoë\it's here`,
+		"a\x1b[2K\rb\nc":         `a\x1b[2K\rb\nc`,
+		"a\u202eb\u009b31m":      `a\u202eb\u009b31m`,
+		"a\x9b31m":               "a\ufffd31m",
+	}
+	for in, want := range cases {
+		if got := printable(in); got != want {
+			t.Errorf("printable(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUninstallEscapesPathsAndErrors(t *testing.T) {
+	in := fakeInstall(t)
+	in.binaries = []string{"bin\x1b[2K\rfake"}
+	in.remove = func(b []string) error { return errors.New("remove " + b[0]) }
+	var out, errOut bytes.Buffer
+	if got := uninstall([]string{"-yes"}, strings.NewReader(""), &out, &errOut, in); got != 1 {
+		t.Errorf("exit code = %d, want 1", got)
+	}
+	if s := out.String() + errOut.String(); strings.ContainsAny(s, "\x1b\r") {
+		t.Errorf("output contains raw control characters: %q", s)
+	}
+}
+
+func TestPowershellKeepsValuesOutOfTheScript(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("SystemRoot", root)
+	exe := `C:\x'; calc; $(calc) "\app.exe`
+	cmd, err := powershell(deleteAfterExitScript, exe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(cmd.Path, root) {
+		t.Errorf("PowerShell path %q is outside SystemRoot", cmd.Path)
+	}
+	if strings.Contains(strings.Join(cmd.Args, " "), "calc") {
+		t.Errorf("path leaked into the command line: %q", cmd.Args)
+	}
+	if !slices.Contains(cmd.Env, "WOWHEAD_TUI_UNINSTALL_EXE="+exe) {
+		t.Error("path was not passed through the environment")
+	}
+	t.Setenv("SystemRoot", "relative")
+	if _, err := powershell(deleteAfterExitScript, exe, ""); err == nil {
+		t.Error("relative SystemRoot was accepted")
+	}
+}
